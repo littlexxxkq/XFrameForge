@@ -307,9 +307,15 @@ button { cursor: pointer; }
   padding: 0 18px;
   border-bottom: 1px solid var(--border-soft);
 }
-.stage-title { font-weight: 600; }
+.stage-title { font-weight: 600; flex: none; white-space: nowrap; }
 .stage-title span { color: var(--muted-2); font-weight: 400; font-size: 11px; margin-left: 5px; }
-.stage-hint { color: var(--muted); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stage-topbar-right { display: flex; align-items: center; justify-content: flex-end; gap: 12px; min-width: 0; flex: 1; }
+.stage-hint { color: var(--muted); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.stage-zoom { display: flex; align-items: center; gap: 3px; flex: none; padding: 2px; border: 1px solid var(--border); border-radius: 8px; background: rgba(255,255,255,.025); }
+.stage-zoom .btn { height: 26px; min-width: 26px; padding: 0 7px; font-size: 11px; border-color: transparent; background: transparent; }
+.stage-zoom .btn:hover { background: var(--panel-3); border-color: var(--border); }
+.stage-zoom .zoom-value { min-width: 48px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.stage-zoom .zoom-all { color: var(--muted); }
 .stage-shell {
   flex: 1;
   min-height: 0;
@@ -345,15 +351,15 @@ button { cursor: pointer; }
 .brush-hud .btn { height: 28px; padding: 0 9px; font-size: 11px; }
 .brush-hud-label { font-size: 10px; color: var(--muted-2); padding: 0 4px; white-space: nowrap; }
 .stage-shell canvas {
-  max-width: 100%;
-  max-height: 100%;
+  max-width: none;
+  max-height: none;
   width: auto;
   height: auto;
-  background: #fff;
-  border-radius: 4px;
-  box-shadow: 0 20px 60px rgba(0,0,0,.45), 0 0 0 1px rgba(255,255,255,.08);
+  display: block;
+  background: transparent;
   touch-action: none;
 }
+.stage-shell.panning { cursor: grabbing; }
 .stage-shell canvas.tool-draw { cursor: crosshair; }
 .stage-shell.drag-over { outline: 2px dashed var(--accent); outline-offset: -12px; }
 .stage-bottom {
@@ -584,6 +590,21 @@ button { cursor: pointer; }
 .keyframe.selected { outline: 2px solid #fff; outline-offset: 2px; z-index: 3; }
 .keyframe.dragging { cursor: grabbing; opacity: .85; }
 
+    .frame-seq {
+      position: absolute;
+      top: 50%;
+      width: 7px;
+      height: 7px;
+      border-radius: 2px;
+      transform: translate(-50%, -50%) rotate(45deg);
+      background: #34d399;
+      border: 1px solid rgba(255,255,255,.85);
+      box-shadow: 0 1px 3px rgba(0,0,0,.35);
+      z-index: 1;
+      pointer-events: none;
+    }
+    .frame-seq.has-keyframe { background: #2dd4bf; box-shadow: 0 0 0 1px rgba(45,212,191,.25); }
+
 .playhead {
   position: absolute;
   top: 0;
@@ -673,8 +694,8 @@ button { cursor: pointer; }
         <button class="btn" id="demoBtn" title="载入示例动画">示例</button>
         <button class="btn" id="openBtn" title="打开 .xff 项目">打开</button>
         <button class="btn" id="saveBtn" title="保存为 .xff 项目">保存</button>
-        <button class="btn" id="exportBtn" title="导出当前帧 PNG">导出 PNG</button>
-        <button class="btn key-btn" id="exportMp4Btn" title="离线逐帧渲染并导出 MP4（H.264，不含音轨）">导出 MP4</button>
+        <button class="btn" id="exportBtn" title="仅导出相机范围（原 960×540）为当前帧 PNG">导出 PNG</button>
+        <button class="btn key-btn" id="exportMp4Btn" title="仅导出相机范围（原 960×540），离线逐帧渲染 MP4（H.264，不含音轨）">导出 MP4</button>
         <span class="divider"></span>
         <button class="btn icon-btn" id="undoBtn" title="撤销 (Ctrl+Z)">↶</button>
         <button class="btn icon-btn" id="redoBtn" title="重做 (Ctrl+Y)">↷</button>
@@ -723,13 +744,13 @@ button { cursor: pointer; }
             </button>
           </div>
           <div class="brush-panel" id="brushPanel" hidden>
-            <div class="brush-title"><span>画笔设置</span><small>画完导入图层</small></div>
+            <div class="brush-title"><span>手绘画笔</span><small>鼠标导入图层</small></div>
             <div class="brush-modes" id="brushModes">
               <button class="brush-chip active" type="button" data-brush-mode="brush">画笔</button>
               <button class="brush-chip" type="button" data-brush-mode="eraser">橡皮</button>
               <button class="brush-chip" type="button" data-brush-mode="line">直线</button>
               <button class="brush-chip" type="button" data-brush-mode="rect">矩形</button>
-              <button class="brush-chip" type="button" data-brush-mode="ellipse">椭圆</button>
+              <button class="brush-chip" type="button" data-brush-mode="ellipse">圆形</button>
               <button class="brush-chip" type="button" data-brush-mode="fill">填充</button>
             </div>
             <div class="brush-row">
@@ -753,9 +774,9 @@ button { cursor: pointer; }
             <div class="brush-row">
               <label>平滑 <input type="range" id="brushSmooth" min="0" max="100" step="1" value="35" /><span class="brush-val" id="brushSmoothVal">35</span></label>
             </div>
-            <label class="check-row"><span>填充矩形/椭圆</span><input type="checkbox" id="brushFillShape" /></label>
+            <label class="check-row"><span>填充矩形/圆形</span><input type="checkbox" id="brushFillShape" /></label>
             <div class="brush-swatches" id="brushSwatches">
-              <button class="brush-swatch active" type="button" data-color="#1f2a3a" style="background:#1f2a3a" title="深灰"></button>
+              <button class="brush-swatch active" type="button" data-color="#1f2a3a" style="background:#1f2a3a" title="黑色"></button>
               <button class="brush-swatch" type="button" data-color="#ffffff" style="background:#ffffff" title="白色"></button>
               <button class="brush-swatch" type="button" data-color="#ff6b7a" style="background:#ff6b7a" title="红色"></button>
               <button class="brush-swatch" type="button" data-color="#ffb84d" style="background:#ffb84d" title="橙色"></button>
@@ -769,12 +790,20 @@ button { cursor: pointer; }
               <button class="btn" type="button" id="brushClearBtn">清空</button>
             </div>
             <div class="brush-actions">
-              <button class="btn key-btn" type="button" id="brushDoneBtn">完成并导入</button>
+              <button class="btn key-btn" type="button" id="brushDoneBtn">完成并导入图层</button>
               <button class="btn" type="button" id="brushCancelBtn">取消</button>
             </div>
-            <div class="brush-tip">画笔 / 橡皮 / 直线 / 矩形 / 椭圆 / 填充；完成后生成可继续做关键帧的图片图层。</div>
+            <div class="brush-actions">
+              <button class="btn" type="button" id="brushSaveSeqBtn">保存为当前帧序列帧</button>
+              <button class="btn" type="button" id="brushSaveSeqNextBtn">保存并下一帧</button>
+            </div>
+            <div class="brush-actions">
+              <button class="btn" type="button" id="brushLoadSeqBtn">载入当前序列帧</button>
+            </div>
+            <div class="brush-tip">画笔/橡皮/形状可手绘。可“完成并导入图层”（单张图），或“保存为当前帧序列帧”（同一轨道帧动画，可与关键帧共存）。</div>
           </div>
           <button class="btn import-image-btn" id="importImageBtn" title="导入图片或 GIF / WebP 动图">＋ 导入图片/动图</button>
+          <button class="btn import-image-btn" id="importFrameSeqToolbarBtn" title="导入多张图片作为帧序列（可与关键帧动画共存）">🎞 导入帧序列</button>
         </section>
 
         <section class="panel layers-panel">
@@ -788,20 +817,29 @@ button { cursor: pointer; }
 
       <section class="editor">
         <div class="stage-topbar">
-          <div class="stage-title">舞台 <span>960 × 540</span></div>
-          <div class="stage-hint" id="toolHint">选择工具：点击对象进行选中，拖动即可在当前帧生成关键帧。</div>
+          <div class="stage-title">舞台 <span>无限画布 · 相机 960 × 540</span></div>
+          <div class="stage-topbar-right">
+            <div class="stage-zoom" id="stageZoomBar">
+              <button class="btn" id="stageZoomOut" type="button" title="缩小舞台 (Ctrl+-)">−</button>
+              <button class="btn zoom-value" id="stageZoomLabel" type="button" title="恢复 100%（相机范围）">100%</button>
+              <button class="btn" id="stageZoomIn" type="button" title="放大舞台 (Ctrl+=)">＋</button>
+              <button class="btn zoom-all" id="stageZoomAll" type="button" title="缩小查看相机外区域（显示相机框）">全览</button>
+            </div>
+            <div class="stage-hint" id="toolHint">选择工具：点击对象进行选中，拖动即可在当前帧生成关键帧。</div>
+          </div>
         </div>
         <div class="stage-shell">
-          <canvas id="stage" width="960" height="540" aria-label="动画预览舞台"></canvas>
+          <canvas id="stage" width="960" height="540" aria-label="动画编辑舞台（黑框为相机范围）"></canvas>
           <div class="brush-hud" id="brushHud" hidden>
             <span class="brush-hud-label" id="brushHudLabel">画笔</span>
-            <button class="btn" id="brushHudUndo" type="button" title="撤销最后一笔">撤销笔画</button>
-            <button class="btn key-btn" id="brushHudDone" type="button" title="把画笔内容导入为图片图层">完成并导入</button>
-            <button class="btn" id="brushHudCancel" type="button" title="丢弃画笔内容并返回选择工具">取消</button>
+            <button class="btn" id="brushHudUndo" type="button" title="撤销上一笔">撤销笔画</button>
+            <button class="btn key-btn" id="brushHudDone" type="button" title="把画布内容导入为图片图层">完成并导入</button>
+            <button class="btn" id="brushHudSaveSeq" type="button" title="把当前手绘保存为当前帧的帧序列图（可与关键帧共存）">存为序列帧</button>
+            <button class="btn" id="brushHudCancel" type="button" title="丢弃当前画布内容并返回选择工具">取消</button>
           </div>
         </div>
         <div class="stage-bottom">
-          <span>提示：双击时间轴轨道可添加关键帧；右键关键帧切换缓动；图片 / 动图可直接拖入舞台；画笔 (B) 可手绘并导入图层。</span>
+          <span>提示：双击时间轴轨道可添加关键帧；右键关键帧切换缓动；图片 / 动图可直接拖入舞台；画笔 (B) 可手绘并导入图层；Ctrl+滚轮缩放舞台，缩小后黑框为视频相机范围（不参与导出），Alt+拖动可平移无限画布。</span>
           <span id="selectionInfo">未选中图层</span>
         </div>
       </section>
@@ -859,6 +897,7 @@ button { cursor: pointer; }
 
   <input type="file" id="fileInput" accept=".xff" hidden />
   <input type="file" id="imageInput" accept="image/*,.gif,.webp,.apng,.avif,.bmp,.svg" multiple hidden />
+  <input type="file" id="frameSeqInput" accept="image/*,.png,.jpg,.jpeg,.webp,.bmp,.gif,.avif" multiple hidden />
   <div class="import-progress" id="importProgress" aria-live="polite">
     <div class="ip-title"><span>正在导入…</span><span class="ip-sub" id="ipPercent">0%</span></div>
     <div class="ip-track"><div class="ip-bar" id="ipBar"></div></div>
@@ -872,6 +911,12 @@ button { cursor: pointer; }
 
   const STAGE_W = 960;
   const STAGE_H = 540;
+  // 相机 = 原舞台范围（960×540），它是画面与视频导出的取景框。
+  // 舞台工作区没有边界：图层坐标仍相对于相机左上角 (0,0)，可以放到任意远处，
+  // 缩小舞台后可以自由平移查看，黑框标出相机范围（仅编辑时显示）。
+  const STAGE_ZOOM_MIN = 0.2;
+  const STAGE_ZOOM_MAX = 4;
+  const MAX_DPR = 2;
   const LABEL_W = 190;
   const BASE_FRAME_W = 6;
   // 帧数不再有 600 帧之类的业务上限：只在数值安全范围内做保护。
@@ -1330,7 +1375,13 @@ button { cursor: pointer; }
   }
 
   async function preloadMedia(layers) {
-    const images = [...new Set(layers.filter((l) => l.type === 'image').map((l) => l.src).filter(Boolean))];
+    const imageSrcs = [];
+    layers.forEach((l) => {
+      if (!l) return;
+      if (l.type === 'image' && l.src) imageSrcs.push(l.src);
+      if (Array.isArray(l.frameSeq)) l.frameSeq.forEach((fs) => { if (fs && fs.src) imageSrcs.push(fs.src); });
+    });
+    const images = [...new Set(imageSrcs.filter(Boolean))];
     const videos = [...new Set(layers.filter((l) => l.type === 'video').map((l) => l.src).filter(Boolean))];
     await Promise.all([
       ...images.map((src) => loadImage(src).catch(() => null)),
@@ -1388,8 +1439,13 @@ button { cursor: pointer; }
     selectedKeyId: null,
     tool: 'select',
     snap: false,
-    zoom: 1
+    zoom: 1,
+    stageZoom: 1
   };
+
+  // 舞台视口中心（相机坐标系中的世界坐标）。相机矩形固定为 (0,0)-(960,540)。
+  const stageView = { cx: STAGE_W / 2, cy: STAGE_H / 2 };
+  let stageMetricsCache = null;
 
   let videoPreviewRaf = null;
 
@@ -1414,7 +1470,8 @@ button { cursor: pointer; }
       src: '',
       loop: true,
       previewPlaying: false,
-      keyframes: []
+      keyframes: [],
+      frameSeq: []
     };
     const source = keyframes && keyframes.length
       ? keyframes
@@ -1449,6 +1506,37 @@ button { cursor: pointer; }
 
   function findKeyframeAt(layer, frame) {
     return layer.keyframes.find((kf) => kf.frame === frame) || null;
+  }
+
+  function normalizeFrameSeq(layer) {
+    if (!layer) return [];
+    if (!Array.isArray(layer.frameSeq)) layer.frameSeq = [];
+    layer.frameSeq = layer.frameSeq
+      .filter((fs) => fs && typeof fs === 'object' && (safeImageSrc(fs.src) || ''))
+      .map((fs) => ({
+        id: fs.id || uid(),
+        frame: clamp(Math.round(num(fs.frame, 0)), 0, Math.max(0, state.duration - 1)),
+        src: safeImageSrc(fs.src) || '',
+        name: String(fs.name || '')
+      }))
+      .sort((a, b) => a.frame - b.frame);
+    return layer.frameSeq;
+  }
+
+  function frameSeqAt(layer, frame) {
+    const seq = Array.isArray(layer?.frameSeq) ? layer.frameSeq : [];
+    return seq.find((fs) => fs.frame === frame) || null;
+  }
+
+  function activeFrameSeqItem(layer, frame) {
+    const seq = Array.isArray(layer?.frameSeq) ? layer.frameSeq : [];
+    if (!seq.length) return null;
+    let chosen = null;
+    for (const item of seq) {
+      if (item.frame <= frame) chosen = item;
+      else break;
+    }
+    return chosen || seq[0];
   }
 
   function normalizeEasings(kf) {
@@ -1499,6 +1587,8 @@ button { cursor: pointer; }
     copy.id = uid();
     copy.name = `${layer.name} 副本`;
     copy.keyframes.forEach((kf) => { kf.id = uid(); });
+    if (Array.isArray(copy.frameSeq)) copy.frameSeq.forEach((fs) => { fs.id = uid(); fs.frame = clamp(Math.round(num(fs.frame, 0)), 0, Math.max(0, state.duration - 1)); });
+    else copy.frameSeq = [];
     return copy;
   }
 
@@ -1682,22 +1772,29 @@ button { cursor: pointer; }
     context.closePath();
   }
 
-  function drawGrid(context) {
+  // 网格跟随舞台缩放（世界坐标固定 40 单位），因此相机框内格子数量在任何缩放下都一致；仅编辑时绘制。
+  function drawGrid(context, bounds) {
+    const view = bounds || { minX: 0, maxX: STAGE_W, minY: 0, maxY: STAGE_H };
+    const m = stageMetrics();
+    const screenScale = Math.max(0.0001, m.scale * state.stageZoom);
+    const step = 40;
+    const startX = Math.floor(view.minX / step) * step;
+    const startY = Math.floor(view.minY / step) * step;
+    const isMajor = (value) => Math.abs(Math.round(value / step)) % 5 === 0;
     context.save();
-    for (let x = 0; x <= STAGE_W; x += 40) {
-      context.strokeStyle = x % 200 === 0 ? '#dfe7f3' : '#eef2f8';
-      context.lineWidth = 1;
+    context.lineWidth = 1 / screenScale;
+    for (let x = startX; x <= view.maxX; x += step) {
+      context.strokeStyle = isMajor(x) ? '#dfe7f3' : '#eef2f8';
       context.beginPath();
-      context.moveTo(x + 0.5, 0);
-      context.lineTo(x + 0.5, STAGE_H);
+      context.moveTo(x, view.minY);
+      context.lineTo(x, view.maxY);
       context.stroke();
     }
-    for (let y = 0; y <= STAGE_H; y += 40) {
-      context.strokeStyle = y % 200 === 0 ? '#dfe7f3' : '#eef2f8';
-      context.lineWidth = 1;
+    for (let y = startY; y <= view.maxY; y += step) {
+      context.strokeStyle = isMajor(y) ? '#dfe7f3' : '#eef2f8';
       context.beginPath();
-      context.moveTo(0, y + 0.5);
-      context.lineTo(STAGE_W, y + 0.5);
+      context.moveTo(view.minX, y);
+      context.lineTo(view.maxX, y);
       context.stroke();
     }
     context.restore();
@@ -1735,7 +1832,9 @@ button { cursor: pointer; }
         context.fill();
         break;
       case 'image': {
-        if (/gif/i.test(layer.src || '')) {
+        const seqItem = activeFrameSeqItem(layer, frame);
+        const drawSrc = (seqItem && seqItem.src) ? seqItem.src : layer.src;
+        if (!seqItem && /gif/i.test(layer.src || '')) {
           const g = ensureGifFrames(layer.src);
           if (g && g.frames.length) {
             const anchor = gifAnchorFrame(layer, frame);
@@ -1749,7 +1848,7 @@ button { cursor: pointer; }
             break;
           }
         }
-        const img = getImage(layer.src);
+        const img = getImage(drawSrc);
         if (img && img.complete && img.naturalWidth) {
           context.drawImage(img, -w / 2, -h / 2, w, h);
         } else {
@@ -1810,9 +1909,29 @@ button { cursor: pointer; }
   const PIVOT_CROSS_PX = 9;
   const PIVOT_CIRCLE_PX = 4.5;
 
+  // 1 个屏幕 CSS 像素对应的世界坐标长度（用于让手柄、线宽不随缩放变化）。
   function uiScale() {
-    const cssWidth = stage.getBoundingClientRect().width || STAGE_W;
-    return STAGE_W / Math.max(cssWidth, 1);
+    const m = stageMetrics();
+    return 1 / Math.max(0.0001, m.scale * state.stageZoom);
+  }
+
+  // 当前视口在相机坐标系中的可见范围；100% 及以上裁到相机内部。
+  function viewWorldBounds() {
+    const m = stageMetrics();
+    const s = Math.max(0.0001, m.scale * state.stageZoom);
+    const halfW = m.availW / (2 * s);
+    const halfH = m.availH / (2 * s);
+    let minX = stageView.cx - halfW;
+    let maxX = stageView.cx + halfW;
+    let minY = stageView.cy - halfH;
+    let maxY = stageView.cy + halfH;
+    if (state.stageZoom >= 0.999) {
+      minX = Math.max(minX, 0);
+      maxX = Math.min(maxX, STAGE_W);
+      minY = Math.max(minY, 0);
+      maxY = Math.min(maxY, STAGE_H);
+    }
+    return { minX, maxX, minY, maxY };
   }
 
   function layerTransform(props) {
@@ -1872,7 +1991,8 @@ button { cursor: pointer; }
       x: base.x + dir.x * ROTATE_HANDLE_OFFSET_PX * u,
       y: base.y + dir.y * ROTATE_HANDLE_OFFSET_PX * u
     };
-    const outside = pos.x < margin || pos.x > STAGE_W - margin || pos.y < margin || pos.y > STAGE_H - margin;
+    const view = viewWorldBounds();
+    const outside = pos.x < view.minX + margin || pos.x > view.maxX - margin || pos.y < view.minY + margin || pos.y > view.maxY - margin;
     if (outside) {
       // Keep the rotate button on screen: flip it inside the box near the top edge.
       pos = {
@@ -1880,8 +2000,12 @@ button { cursor: pointer; }
         y: base.y - dir.y * ROTATE_HANDLE_INSET_PX * u
       };
     }
-    pos.x = clamp(pos.x, margin, STAGE_W - margin);
-    pos.y = clamp(pos.y, margin, STAGE_H - margin);
+    // Only clamp while the selection itself is visible; otherwise the handle would
+    // stick to the viewport edge for a layer that is far outside the view.
+    if (base.x > view.minX && base.x < view.maxX && base.y > view.minY && base.y < view.maxY) {
+      pos.x = clamp(pos.x, view.minX + margin, view.maxX - margin);
+      pos.y = clamp(pos.y, view.minY + margin, view.maxY - margin);
+    }
     const rotation = {
       name: 'rotate',
       kind: 'rotate',
@@ -1973,13 +2097,11 @@ button { cursor: pointer; }
     context.restore();
   }
 
-  function renderScene(context, frame, options = {}) {
-    const { grid = true, selection = true, layers, selectedLayerId, fps = state.fps, syncVideo = true } = options;
+  // 相机坐标系中的场景内容（图层坐标仍以相机左上角为 0,0）。
+  function drawSceneContent(context, frame, options = {}) {
+    const { grid = true, gridBounds, selection = true, layers, selectedLayerId, fps = state.fps, syncVideo = true } = options;
     const sceneLayers = layers || state.layers;
-    context.clearRect(0, 0, STAGE_W, STAGE_H);
-    context.fillStyle = '#ffffff';
-    context.fillRect(0, 0, STAGE_W, STAGE_H);
-    if (grid) drawGrid(context);
+    if (grid) drawGrid(context, gridBounds);
 
     sceneLayers.forEach((layer) => {
       if (!layer.visible) return;
@@ -1993,6 +2115,75 @@ button { cursor: pointer; }
     }
   }
 
+  // 相机范围渲染：视频导出与相机预览使用，绝不包含相机框。
+  function renderScene(context, frame, options = {}) {
+    context.clearRect(0, 0, STAGE_W, STAGE_H);
+    context.fillStyle = '#ffffff';
+    context.fillRect(0, 0, STAGE_W, STAGE_H);
+    // 导出永远不包含编辑网格。
+    drawSceneContent(context, frame, { ...options, grid: false });
+  }
+
+  // 世界 -> 画布像素的变换。画布尺寸 = 舞台外壳可视区域，缩放/平移只改变变换。
+  function stageWorldTransform(context) {
+    const m = stageMetrics();
+    const cw = (context && context.canvas && context.canvas.width) || stage.width || 1;
+    const ch = (context && context.canvas && context.canvas.height) || stage.height || 1;
+    const scale = Math.max(0.0001, m.scale * state.stageZoom * m.dpr);
+    return {
+      scale,
+      originX: cw / 2 - stageView.cx * scale,
+      originY: ch / 2 - stageView.cy * scale,
+      width: cw,
+      height: ch
+    };
+  }
+
+  // 无限工作区渲染：缩小时整屏都是工作区，100% 及以上只显示相机范围。
+  function renderWorkspace(context, frame, options = {}) {
+    const { cameraFrame = false, ...sceneOptions } = options;
+    const t = stageWorldTransform(context);
+    const m = stageMetrics();
+    const zoomedIn = state.stageZoom >= 0.999;
+    const camW = STAGE_W * t.scale;
+    const camH = STAGE_H * t.scale;
+
+    context.setTransform(1, 0, 0, 1, 0, 0);
+    context.clearRect(0, 0, t.width, t.height);
+
+    context.save();
+    if (zoomedIn) {
+      // 相机预览：白底只填相机范围，并把画面裁到相机内，周围露出舞台底色。
+      context.beginPath();
+      context.rect(t.originX, t.originY, camW, camH);
+      context.clip();
+      context.fillStyle = '#ffffff';
+      context.fillRect(t.originX, t.originY, camW, camH);
+    } else {
+      // 缩小时显示无限白色工作区，黑框标出相机范围。
+      context.fillStyle = '#ffffff';
+      context.fillRect(0, 0, t.width, t.height);
+    }
+    if (sceneOptions.grid !== false && !zoomedIn) {
+      // 缩小时网格铺满可见无限工作区；相机框内的格子数量与 100% 时一致。
+      sceneOptions.gridBounds = viewWorldBounds();
+    }
+    context.translate(t.originX, t.originY);
+    context.scale(t.scale, t.scale);
+    drawSceneContent(context, frame, sceneOptions);
+    context.restore();
+
+    if (cameraFrame) {
+      // 黑框用画布坐标绘制，线宽固定为 2 个 CSS 像素，且不参与任何导出。
+      const lw = Math.max(1, Math.round(2 * m.dpr));
+      context.save();
+      context.strokeStyle = '#000000';
+      context.lineWidth = lw;
+      context.strokeRect(t.originX + lw / 2, t.originY + lw / 2, camW - lw, camH - lw);
+      context.restore();
+    }
+  }
+
   function renderCanvas(options) {
     const opts = options ? { ...options } : {};
     const brushActive = state.tool === 'brush';
@@ -2000,31 +2191,92 @@ button { cursor: pointer; }
       if (opts.selection === undefined) opts.selection = false;
       if (opts.grid === undefined) opts.grid = false;
     }
-    renderScene(ctx, state.currentFrame, opts);
-    if (brushActive) paintBrushOverlay(ctx);
+    renderWorkspace(ctx, state.currentFrame, {
+      ...opts,
+      cameraFrame: state.stageZoom < 0.999
+    });
+    if (brushActive) {
+      const t = stageWorldTransform(ctx);
+      ctx.save();
+      ctx.setTransform(t.scale, 0, 0, t.scale, t.originX, t.originY);
+      paintBrushOverlay(ctx);
+      ctx.restore();
+    }
+  }
+
+  function stageMetrics() {
+    if (stageMetricsCache) return stageMetricsCache;
+    const style = getComputedStyle(stageShell);
+    const availW = Math.max(1, stageShell.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight));
+    const availH = Math.max(1, stageShell.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom));
+    const scale = Math.max(0.0001, Math.min(availW / STAGE_W, availH / STAGE_H));
+    const dpr = Math.max(1, Math.min(MAX_DPR, window.devicePixelRatio || 1));
+    stageMetricsCache = { availW, availH, scale, dpr };
+    return stageMetricsCache;
+  }
+
+  function clampStageView() {
+    if (state.stageZoom < 0.999) return; // 缩小时工作区无限，允许自由平移。
+    const m = stageMetrics();
+    const s = Math.max(0.0001, m.scale * state.stageZoom);
+    const halfW = m.availW / (2 * s);
+    const halfH = m.availH / (2 * s);
+    const clampAxis = (value, half, size) => {
+      if (half * 2 >= size) return size / 2; // 视口比相机宽/高时保持居中。
+      return clamp(value, half, size - half);
+    };
+    stageView.cx = clampAxis(stageView.cx, halfW, STAGE_W);
+    stageView.cy = clampAxis(stageView.cy, halfH, STAGE_H);
+  }
+
+  function applyStageView(options = {}) {
+    if (options.resetView) {
+      stageView.cx = STAGE_W / 2;
+      stageView.cy = STAGE_H / 2;
+    }
+    stageMetricsCache = null;
+    const m = stageMetrics();
+    const bw = Math.max(1, Math.round(m.availW * m.dpr));
+    const bh = Math.max(1, Math.round(m.availH * m.dpr));
+    if (stage.width !== bw) stage.width = bw;
+    if (stage.height !== bh) stage.height = bh;
+    stage.style.width = `${m.availW}px`;
+    stage.style.height = `${m.availH}px`;
+    stage.style.transform = 'none';
+    stage.style.clipPath = 'none';
+    clampStageView();
+    const label = $('#stageZoomLabel');
+    if (label) label.textContent = `${Math.round(state.stageZoom * 100)}%`;
+    renderCanvas();
+  }
+
+  function setStageZoom(value, options = {}) {
+    state.stageZoom = clamp(num(value, 1), STAGE_ZOOM_MIN, STAGE_ZOOM_MAX);
+    applyStageView({ resetView: options.resetView === true });
+  }
+
+  function zoomStageBy(factor) {
+    setStageZoom(state.stageZoom * factor);
   }
 
   function fitStage() {
-    const style = getComputedStyle(stageShell);
-    const availW = stageShell.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
-    const availH = stageShell.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
-    if (availW <= 0 || availH <= 0) return;
-    const scale = Math.min(availW / STAGE_W, availH / STAGE_H);
-    stage.style.width = `${Math.floor(STAGE_W * scale)}px`;
-    stage.style.height = `${Math.floor(STAGE_H * scale)}px`;
+    applyStageView();
   }
 
   function drawCreatePreview(point) {
-    renderScene(ctx, state.currentFrame);
+    renderCanvas();
     const start = canvasDrag.start;
     const x = Math.min(start.x, point.x);
     const y = Math.min(start.y, point.y);
     const w = Math.abs(point.x - start.x);
     const h = Math.abs(point.y - start.y);
+    const t = stageWorldTransform(ctx);
+    const u = uiScale();
     ctx.save();
+    ctx.setTransform(t.scale, 0, 0, t.scale, t.originX, t.originY);
     ctx.strokeStyle = '#4c8dff';
-    ctx.lineWidth = 2;
-    ctx.setLineDash([7, 5]);
+    ctx.lineWidth = 2 * u;
+    ctx.setLineDash([7 * u, 5 * u]);
     ctx.fillStyle = 'rgba(110,168,254,.12)';
     if (state.tool === 'text') {
       ctx.strokeRect(start.x - 1, start.y - 30, 6, 60);
@@ -2188,7 +2440,7 @@ button { cursor: pointer; }
           <button class="eye-btn" data-action="visible" title="${layer.visible ? '隐藏' : '显示'}">${layer.visible ? '👁' : '◌'}</button>
           <span class="layer-swatch" style="${swatch}"></span>
           <span class="layer-name">${escapeHtml(layer.name)}</span>
-          <span class="kf-count">${layer.keyframes.length}◆</span>
+          <span class="kf-count">${layer.keyframes.length}kf${(Array.isArray(layer.frameSeq) && layer.frameSeq.length) ? ` / seq${layer.frameSeq.length}` : ''}</span>
           <span class="layer-ops">
             <button data-action="up" title="上移一层">↑</button>
             <button data-action="down" title="下移一层">↓</button>
@@ -2286,6 +2538,15 @@ button { cursor: pointer; }
       const color = normalizeColor(evalProps(layer, state.currentFrame).fill);
       const swatch = swatchStyle(layer, color);
       const selected = layer.id === state.selectedLayerId;
+      const seqMarks = (Array.isArray(layer.frameSeq) ? layer.frameSeq : []).map((fs) => {
+        const hasKf = !!findKeyframeAt(layer, fs.frame);
+        const label = fs.name ? String(fs.name).replace(/"/g, '&quot;') : '';
+        return `
+        <div class="frame-seq ${hasKf ? 'has-keyframe' : ''}"
+             data-layer-id="${layer.id}" data-seq-frame="${fs.frame}"
+             title="Frame ${fs.frame}${label ? ' - ' + label : ''}"
+             style="left:${fs.frame * w}px"></div>`;
+      }).join('');
       const kfs = layer.keyframes.map((kf) => `
         <div class="keyframe ${kf.id === state.selectedKeyId ? 'selected' : ''}"
              data-layer-id="${layer.id}" data-kf-id="${kf.id}"
@@ -2298,7 +2559,7 @@ button { cursor: pointer; }
             <span class="label-name">${escapeHtml(layer.name)}</span>
             <span class="label-type">${TYPE_LABELS[layer.type] || ''}</span>
           </div>
-          <div class="lane" style="width:${laneWidth()}px">${kfs}</div>
+          <div class="lane" style="width:${laneWidth()}px">${seqMarks}${kfs}</div>
         </div>`;
     }).join('');
 
@@ -2508,6 +2769,15 @@ button { cursor: pointer; }
         ${numberField('宽度', 'w', props.w, 'min="1" step="1"')}
         ${numberField('高度', 'h', props.h, 'min="1" step="1"')}
         ${numberField('旋转', 'rotation', props.rotation, 'step="1"')}
+        <div class="field full">
+          <label>手动旋转（顺/逆时针）</label>
+          <div class="inspector-actions">
+            <input id="rotateDeltaInput" type="number" min="1" step="1" value="90" style="width:96px;flex:0 0 96px;" />
+            <button class="btn" id="rotateCwBtn">↻ 顺时针</button>
+            <button class="btn" id="rotateCcwBtn">↺ 逆时针</button>
+          </div>
+          <small>按输入角度旋转，会在当前帧创建/更新关键帧。</small>
+        </div>
         ${numberField('缩放 X', 'scaleX', props.scaleX, 'min="-10" max="10" step="0.05"')}
         ${numberField('缩放 Y', 'scaleY', props.scaleY, 'min="-10" max="10" step="0.05"')}
         ${numberField('旋转中心 X', 'pivotX', props.pivotX == null ? props.x : props.pivotX)}
@@ -2545,6 +2815,15 @@ button { cursor: pointer; }
               ${/gif/i.test(layer.src || '') ? `<button class="btn" id="playGifBtn">↻ 预热动图</button>` : ''}
             </div>
             ${/gif/i.test(layer.src || '') ? `<small>刚开始播放时动图保持静止；到达第 0 帧之后的第一个关键帧时从头播放。若上一轮没播完就遇到下一个关键帧，也会重新从头播放。</small>` : ''}
+          </div>
+          <div class="field full">
+            <label>Frame Sequence (帧动画)</label>
+            <div class="inspector-actions wrap">
+              <button class="btn" id="importFrameSeqBtn">导入帧序列</button>
+              <button class="btn" id="deleteSeqFrameBtn">删除当前帧序列帧</button>
+              <button class="btn" id="clearFrameSeqBtn">清空序列</button>
+            </div>
+            <small>同一轨道可同时包含帧动画与关键帧动画。帧序列控制每帧显示哪张图片；关键帧控制位置/缩放/旋转/透明度等。当前帧 ${state.currentFrame}，序列 ${Array.isArray(layer.frameSeq)?layer.frameSeq.length:0} 帧${frameSeqAt(layer, state.currentFrame) ? '（当前帧有序列图）' : ''}。</small>
           </div>` : `
           <div class="field full">
             <label>填充颜色</label>
@@ -2670,6 +2949,28 @@ button { cursor: pointer; }
         mediaTargetLayerId = layer.id;
         $('#imageInput').click();
       });
+      $('#importFrameSeqBtn', inspectorBody)?.addEventListener('click', () => {
+        frameSeqTargetLayerId = layer.id;
+        frameSeqStartFrame = state.currentFrame;
+        $('#frameSeqInput').click();
+      });
+      $('#deleteSeqFrameBtn', inspectorBody)?.addEventListener('click', () => {
+        const item = frameSeqAt(layer, state.currentFrame);
+        if (!item) { toast('当前帧没有帧序列图'); return; }
+        const before = snapshot();
+        layer.frameSeq = (layer.frameSeq || []).filter((fs) => fs.id !== item.id);
+        pushHistory(before);
+        renderAll();
+        toast('已删除当前帧序列图');
+      });
+      $('#clearFrameSeqBtn', inspectorBody)?.addEventListener('click', () => {
+        if (!Array.isArray(layer.frameSeq) || !layer.frameSeq.length) { toast('没有帧序列'); return; }
+        const before = snapshot();
+        layer.frameSeq = [];
+        pushHistory(before);
+        renderAll();
+        toast('已清空帧序列');
+      });
       $('#playGifBtn', inspectorBody)?.addEventListener('click', () => {
         if (typeof ImageDecoder === 'undefined') { toast('当前浏览器不支持动图解码'); return; }
         const g = ensureGifFrames(layer.src);
@@ -2774,6 +3075,21 @@ button { cursor: pointer; }
 
     $('#flipXBtn', inspectorBody)?.addEventListener('click', () => flipProp(layer, 'scaleX', '左右翻转'));
     $('#flipYBtn', inspectorBody)?.addEventListener('click', () => flipProp(layer, 'scaleY', '上下翻转'));
+
+    const rotateDeltaInput = $('#rotateDeltaInput', inspectorBody);
+    const applyRotateDelta = (dir, label) => {
+      const delta = Math.abs(num(rotateDeltaInput?.value, 90));
+      if (!Number.isFinite(delta) || delta === 0) { toast('请输入有效的旋转角度'); return; }
+      const before = snapshot();
+      const target = editableKeyframe(layer);
+      const next = fmt(num(target.props.rotation, 0) + dir * delta);
+      target.props.rotation = next;
+      pushHistory(before);
+      renderAll();
+      toast(`${label} ${fmt(delta)}°，当前 ${next}°`);
+    };
+    $('#rotateCwBtn', inspectorBody)?.addEventListener('click', () => applyRotateDelta(1, '顺时针旋转'));
+    $('#rotateCcwBtn', inspectorBody)?.addEventListener('click', () => applyRotateDelta(-1, '逆时针旋转'));
 
     $('#layerUpBtn', inspectorBody)?.addEventListener('click', () => moveLayer(layer, 'up'));
     $('#layerDownBtn', inspectorBody)?.addEventListener('click', () => moveLayer(layer, 'down'));
@@ -3214,7 +3530,111 @@ button { cursor: pointer; }
     state.tool = 'select';
     updateToolButtons();
     renderAll();
-    toast('已取消画笔');
+    toast('已取消手绘');
+  }
+
+  function brushHasContent() {
+    const data = brushCtx.getImageData(0, 0, STAGE_W, STAGE_H).data;
+    for (let i = 3; i < data.length; i += 64) { // sample alpha for speed
+      if (data[i] > 2) return true;
+    }
+    // fallback full scan if sampled miss (rare)
+    for (let i = 3; i < data.length; i += 4) {
+      if (data[i] > 2) return true;
+    }
+    return false;
+  }
+
+  function saveBrushAsFrameSeqFrame(options = {}) {
+    const advance = !!options.advance;
+    const clearAfter = options.clearAfter !== false;
+    if (!brushHasContent()) {
+      toast('画布是空的，先画一点吧');
+      return;
+    }
+    const before = snapshot();
+    let layer = selectedLayer();
+    if (!layer || layer.type !== 'image') {
+      layer = makeLayer('image', { x: STAGE_W / 2, y: STAGE_H / 2, w: STAGE_W, h: STAGE_H, fill: '#55d6a5' });
+      layer.name = `手绘帧序列 ${state.layers.filter((item) => item.type === 'image' && Array.isArray(item.frameSeq) && item.frameSeq.length).length + 1}`;
+      state.layers.push(layer);
+      state.selectedLayerId = layer.id;
+      state.selectedKeyId = layer.keyframes[0]?.id || null;
+    }
+    if (!Array.isArray(layer.frameSeq)) layer.frameSeq = [];
+
+    // Save full-stage image for frame alignment consistency.
+    const src = brushCanvas.toDataURL('image/png');
+    const frame = clamp(Math.round(state.currentFrame), 0, Math.max(0, state.duration - 1));
+    const existing = frameSeqAt(layer, frame);
+    if (existing) {
+      existing.src = src;
+      existing.name = existing.name || `frame-${frame}`;
+    } else {
+      layer.frameSeq.push({ id: uid(), frame, src, name: `frame-${frame}` });
+    }
+    normalizeFrameSeq(layer);
+
+    // Make sure layer can display full-stage frame content.
+    if (!safeImageSrc(layer.src)) layer.src = src;
+    layer.keyframes.forEach((item) => {
+      // only set default full-stage size if it still looks like default/empty
+      if (!item.props) item.props = {};
+      if (item.props.w === 260 || item.props.w == null) item.props.w = STAGE_W;
+      if (item.props.h === 180 || item.props.h == null) item.props.h = STAGE_H;
+      if (item.props.x == null) item.props.x = STAGE_W / 2;
+      if (item.props.y == null) item.props.y = STAGE_H / 2;
+    });
+
+    pushHistory(before);
+    if (clearAfter) {
+      clearBrushSurface(true);
+    }
+    if (advance) {
+      setFrame(clamp(frame + 1, 0, state.duration - 1));
+    }
+    renderAll();
+    toast(advance ? `已保存第 ${frame} 帧，已切到第 ${state.currentFrame} 帧` : `已保存为第 ${frame} 帧的帧序列图`);
+  }
+
+  async function loadFrameSeqIntoBrush() {
+    const layer = selectedLayer();
+    if (!layer || layer.type !== 'image') {
+      toast('请先选择一个图片/帧序列图层');
+      return;
+    }
+    const item = frameSeqAt(layer, state.currentFrame) || activeFrameSeqItem(layer, state.currentFrame);
+    const src = item?.src || safeImageSrc(layer.src);
+    if (!src) {
+      toast('当前图层在此帧没有可载入的图片');
+      return;
+    }
+    const img = await loadImage(src).catch(() => null);
+    if (!img) {
+      toast('载入失败');
+      return;
+    }
+    brush.strokes = [];
+    brush.baseImage = img;
+    brushDraft = null;
+    brushDrawing = false;
+    brushPointerId = null;
+    brushCtx.clearRect(0, 0, STAGE_W, STAGE_H);
+    brushDraftCtx.clearRect(0, 0, STAGE_W, STAGE_H);
+    // Draw image into stage space. If it looks like a full-stage frame, fill stage; otherwise center by layer bounds.
+    if (img.naturalWidth === STAGE_W && img.naturalHeight === STAGE_H) {
+      brushCtx.drawImage(img, 0, 0, STAGE_W, STAGE_H);
+    } else {
+      const props = evalProps(layer, state.currentFrame);
+      const w = Math.max(1, num(props.w, img.naturalWidth || STAGE_W));
+      const h = Math.max(1, num(props.h, img.naturalHeight || STAGE_H));
+      const x = num(props.x, STAGE_W / 2) - w / 2;
+      const y = num(props.y, STAGE_H / 2) - h / 2;
+      brushCtx.drawImage(img, x, y, w, h);
+    }
+    updateBrushButtons();
+    renderCanvas();
+    toast('已载入当前帧序列图到画笔');
   }
 
   /* ------------------------------------------------------------------ */
@@ -3223,12 +3643,15 @@ button { cursor: pointer; }
 
   let canvasDrag = null;
   let pivotPickMode = false;
+  let stagePanning = null;
 
   function stagePoint(e) {
     const rect = stage.getBoundingClientRect();
+    const m = stageMetrics();
+    const s = Math.max(0.0001, m.scale * state.stageZoom);
     return {
-      x: ((e.clientX - rect.left) * STAGE_W) / rect.width,
-      y: ((e.clientY - rect.top) * STAGE_H) / rect.height
+      x: (e.clientX - rect.left - rect.width / 2) / s + stageView.cx,
+      y: (e.clientY - rect.top - rect.height / 2) / s + stageView.cy
     };
   }
 
@@ -3307,8 +3730,8 @@ button { cursor: pointer; }
     const dirY = local.y - fixedY < 0 ? -1 : 1;
     kf.props.w = fmt(w);
     kf.props.h = fmt(h);
-    kf.props.x = clamp(fmt(num(sp.x) + fixedX + (dirX * w) / 2), 0, STAGE_W);
-    kf.props.y = clamp(fmt(num(sp.y) + fixedY + (dirY * h) / 2), 0, STAGE_H);
+    kf.props.x = fmt(num(sp.x) + fixedX + (dirX * w) / 2);
+    kf.props.y = fmt(num(sp.y) + fixedY + (dirY * h) / 2);
   }
 
   function applyScaleDrag(drag, kf, point, keepRatio) {
@@ -3351,8 +3774,24 @@ button { cursor: pointer; }
   }
 
   stage.addEventListener('pointerdown', (e) => {
-    if (e.button !== 0) return;
+    if (e.button !== 0 && e.button !== 1) return;
+    if (e.button === 1 || (e.button === 0 && e.altKey)) {
+      e.preventDefault();
+      stagePanning = {
+        pointerId: e.pointerId,
+        startX: e.clientX,
+        startY: e.clientY,
+        cx: stageView.cx,
+        cy: stageView.cy
+      };
+      try { stage.setPointerCapture(e.pointerId); } catch (_) { /* noop */ }
+      stageShell.classList.add('panning');
+      stage.style.cursor = 'grabbing';
+      return;
+    }
     const point = stagePoint(e);
+    // 100% 及以上只编辑相机内部；相机外的空白属于无限工作区，需先缩小舞台。
+    if (state.stageZoom >= 0.999 && (point.x < 0 || point.x > STAGE_W || point.y < 0 || point.y > STAGE_H)) return;
 
     if (pivotPickMode) {
       pivotPickMode = false;
@@ -3361,8 +3800,8 @@ button { cursor: pointer; }
       if (pickLayer) {
         const beforePick = snapshot();
         const pickKf = editableKeyframe(pickLayer);
-        pickKf.props.pivotX = clamp(fmt(point.x), 0, STAGE_W);
-        pickKf.props.pivotY = clamp(fmt(point.y), 0, STAGE_H);
+        pickKf.props.pivotX = fmt(point.x);
+        pickKf.props.pivotY = fmt(point.y);
         pushHistory(beforePick);
         renderAll();
         toast("旋转中心已设为 (" + Math.round(pickKf.props.pivotX) + ", " + Math.round(pickKf.props.pivotY) + ")");
@@ -3428,6 +3867,13 @@ button { cursor: pointer; }
   });
 
   stage.addEventListener('pointermove', (e) => {
+    if (stagePanning) {
+      const s = Math.max(0.0001, stageMetrics().scale * state.stageZoom);
+      stageView.cx = stagePanning.cx - (e.clientX - stagePanning.startX) / s;
+      stageView.cy = stagePanning.cy - (e.clientY - stagePanning.startY) / s;
+      applyStageView();
+      return;
+    }
     const point = stagePoint(e);
     if (state.tool === 'brush') {
       if (brushDrawing) updateBrushStroke(point);
@@ -3479,8 +3925,8 @@ button { cursor: pointer; }
       }
       const kf = selectedKeyframe();
       if (!kf) return;
-      kf.props.x = clamp(fmt(point.x - canvasDrag.offset.x), 0, STAGE_W);
-      kf.props.y = clamp(fmt(point.y - canvasDrag.offset.y), 0, STAGE_H);
+      kf.props.x = fmt(point.x - canvasDrag.offset.x);
+      kf.props.y = fmt(point.y - canvasDrag.offset.y);
       renderCanvas();
       updateInspectorValues();
       updateSelectionInfo();
@@ -3488,6 +3934,14 @@ button { cursor: pointer; }
   });
 
   stage.addEventListener('pointerup', (e) => {
+    if (stagePanning) {
+      const pointerId = stagePanning.pointerId;
+      stagePanning = null;
+      stageShell.classList.remove('panning');
+      stage.style.cursor = '';
+      try { stage.releasePointerCapture(pointerId); } catch (_) { /* noop */ }
+      return;
+    }
     if (state.tool === 'brush') {
       if (brushDrawing) endBrushStroke(stagePoint(e));
       return;
@@ -3504,19 +3958,19 @@ button { cursor: pointer; }
       let layer;
       if (type === 'text') {
         layer = makeLayer(type, {
-          x: clamp(drag.start.x, 0, STAGE_W),
-          y: clamp(drag.start.y + 16, 0, STAGE_H),
+          x: drag.start.x,
+          y: drag.start.y + 16,
           w: 300,
           h: 70,
           text: '双击编辑文字',
           fontSize: 52
         });
       } else {
-        const w = dx < 12 ? 180 : clamp(dx, 20, STAGE_W);
-        const h = dy < 12 ? 130 : clamp(dy, 20, STAGE_H);
+        const w = dx < 12 ? 180 : Math.max(20, dx);
+        const h = dy < 12 ? 130 : Math.max(20, dy);
         layer = makeLayer(type, {
-          x: clamp(dx < 12 ? drag.start.x : (drag.start.x + point.x) / 2, 0, STAGE_W),
-          y: clamp(dy < 12 ? drag.start.y : (drag.start.y + point.y) / 2, 0, STAGE_H),
+          x: dx < 12 ? drag.start.x : (drag.start.x + point.x) / 2,
+          y: dy < 12 ? drag.start.y : (drag.start.y + point.y) / 2,
           w,
           h
         });
@@ -3545,6 +3999,8 @@ button { cursor: pointer; }
     if (brushDrawing) cancelBrushDraft();
     if (canvasDrag?.type === 'create') renderCanvas();
     canvasDrag = null;
+    stagePanning = null;
+    stageShell.classList.remove('panning');
     stage.style.cursor = '';
   });
 
@@ -3729,7 +4185,8 @@ button { cursor: pointer; }
       src: safeMediaSrc(raw.src),
       loop: raw.loop !== false,
       previewPlaying: raw.previewPlaying === true,
-      keyframes: []
+      keyframes: [],
+      frameSeq: []
     };
     const source = Array.isArray(raw.keyframes) && raw.keyframes.length
       ? raw.keyframes
@@ -3745,6 +4202,17 @@ button { cursor: pointer; }
       return nkf;
     });
     sortKfs(layer);
+    const seqSource = Array.isArray(raw.frameSeq) ? raw.frameSeq : (Array.isArray(raw.frames) ? raw.frames : []);
+    layer.frameSeq = seqSource
+      .filter((fs) => fs && typeof fs === 'object')
+      .map((fs) => ({
+        id: uid(),
+        frame: clamp(Math.round(num(fs.frame, 0)), 0, Math.max(0, state.duration - 1)),
+        src: safeImageSrc(fs.src) || '',
+        name: String(fs.name || '')
+      }))
+      .filter((fs) => !!fs.src)
+      .sort((a, b) => a.frame - b.frame);
     return layer;
   }
 
@@ -3841,33 +4309,45 @@ button { cursor: pointer; }
 
   function saveProject() {
     const data = JSON.parse(snapshot());
-    data.version = 1;
+    data.version = 2;
     data.app = 'XFrameForge';
     data.format = 'XFrameForge-XFF';
-    data.magic = 'XFRAMEFORGE-XFF-1';
+    data.magic = 'XFRAMEFORGE-XFF-2';
+    // 工作区没有边界；这里只记录导出取景的相机尺寸（图层坐标仍以相机左上角为原点）。
+    data.stage = {
+      infinite: true,
+      camera: { width: STAGE_W, height: STAGE_H }
+    };
+    // Compatibility: keep layers/keyframes structure unchanged; frameSeq is additive.
     downloadBlob(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }), 'xframeforge-project.xff');
-    toast('项目已保存为 .xff 文件（JSON 格式）');
+    toast('项目已保存为 .xff');
   }
 
   async function exportPng() {
     await preloadMedia(state.layers);
     await prepareVideoFrames(state.layers, state.currentFrame, state.fps);
     const output = document.createElement('canvas');
+    // PNG 与 MP4 一样，严格只导出相机范围（原 960×540）。
     output.width = STAGE_W;
     output.height = STAGE_H;
     const outCtx = output.getContext('2d');
-    renderScene(outCtx, state.currentFrame, { grid: false, selection: false, syncVideo: false });
+    renderScene(outCtx, state.currentFrame, {
+      grid: false,
+      selection: false,
+      syncVideo: false
+    });
+    const filename = `frame-${String(state.currentFrame).padStart(4, '0')}.png`;
     if (output.toBlob) {
       output.toBlob((blob) => {
-        if (blob) downloadBlob(blob, `frame-${String(state.currentFrame).padStart(4, '0')}.png`);
+        if (blob) downloadBlob(blob, filename);
       }, 'image/png');
     } else {
       const link = document.createElement('a');
       link.href = output.toDataURL('image/png');
-      link.download = `frame-${String(state.currentFrame).padStart(4, '0')}.png`;
+      link.download = filename;
       link.click();
     }
-    toast('当前帧已导出为 PNG');
+    toast('当前帧已导出为 PNG（相机 960 × 540）');
   }
 
   let exportingVideo = false;
@@ -3877,6 +4357,8 @@ button { cursor: pointer; }
   }
 
   let mediaTargetLayerId = null;
+  let frameSeqTargetLayerId = null;
+  let frameSeqStartFrame = 0;
 
   function fitImageSize(img) {
     const nw = img.naturalWidth || 260;
@@ -3929,6 +4411,78 @@ button { cursor: pointer; }
       reader.onerror = () => reject(new Error('image read failed'));
       reader.readAsDataURL(file);
     });
+  }
+
+  async function importFrameSequenceFiles(fileList) {
+    const files = Array.from(fileList || []).filter(isImageFile);
+    if (!files.length) {
+      toast('请选择图片作为帧序列');
+      return;
+    }
+    files.sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), undefined, { numeric: true, sensitivity: 'base' }));
+    const before = snapshot();
+    try {
+      let layer = null;
+      if (frameSeqTargetLayerId) {
+        layer = state.layers.find((l) => l.id === frameSeqTargetLayerId) || null;
+      }
+      if (!layer) {
+        const selected = selectedLayer();
+        if (selected && selected.type === 'image') layer = selected;
+      }
+      if (!layer) {
+        layer = makeLayer('image', { x: STAGE_W / 2, y: STAGE_H / 2, w: 320, h: 180, fill: '#55d6a5' });
+        layer.name = 'Frame Seq Layer';
+        state.layers.push(layer);
+      }
+      if (!Array.isArray(layer.frameSeq)) layer.frameSeq = [];
+
+      const start = clamp(Math.round(num(frameSeqStartFrame, state.currentFrame)), 0, Math.max(0, state.duration - 1));
+      importProgress.begin(files.length);
+      let done = 0;
+      let firstSize = null;
+      for (let i = 0; i < files.length; i++) {
+        const file = files[i];
+        importProgress.title('导入帧序列 ' + (i + 1) + '/' + files.length);
+        const src = await readImageFile(file).catch(() => '');
+        if (!safeImageSrc(src)) { done++; importProgress.set(done, files.length, file.name); continue; }
+        const media = await loadImage(src).catch(() => null);
+        if (media && !firstSize) firstSize = fitImageSize(media);
+        const frame = clamp(start + i, 0, Math.max(0, state.duration - 1));
+        const existing = frameSeqAt(layer, frame);
+        if (existing) {
+          existing.src = src;
+          existing.name = file.name || existing.name || '';
+        } else {
+          layer.frameSeq.push({ id: uid(), frame, src, name: file.name || '' });
+        }
+        done++;
+        importProgress.set(done, files.length, file.name);
+      }
+      normalizeFrameSeq(layer);
+      // Fresh image layer: adopt first frame size/src for compatibility with existing export/render paths.
+      if (layer.type === 'image' && !safeImageSrc(layer.src)) {
+        layer.src = layer.frameSeq[0]?.src || layer.src;
+      }
+      if (firstSize && layer.type === 'image') {
+        layer.keyframes.forEach((item) => {
+          if (!item.props.w || item.props.w === 260) item.props.w = firstSize.w;
+          if (!item.props.h || item.props.h === 180) item.props.h = firstSize.h;
+        });
+      }
+      state.selectedLayerId = layer.id;
+      state.selectedKeyId = findKeyframeAt(layer, state.currentFrame)?.id || null;
+      pushHistory(before);
+      renderAll();
+      importProgress.end('Done');
+      toast(`已导入 ${files.length} 张帧序列图（从第 ${start} 帧开始）`);
+    } catch (err) {
+      importProgress.fail('Import failed');
+      toast('帧序列导入失败');
+    } finally {
+      frameSeqTargetLayerId = null;
+      frameSeqStartFrame = state.currentFrame;
+    }
   }
 
   async function importMediaFiles(fileList) {
@@ -4365,6 +4919,10 @@ button { cursor: pointer; }
   $('#brushHudDone').addEventListener('click', importBrushLayer);
   $('#brushCancelBtn').addEventListener('click', cancelBrushSession);
   $('#brushHudCancel').addEventListener('click', cancelBrushSession);
+  $('#brushSaveSeqBtn').addEventListener('click', () => saveBrushAsFrameSeqFrame({ advance: false, clearAfter: true }));
+  $('#brushSaveSeqNextBtn').addEventListener('click', () => saveBrushAsFrameSeqFrame({ advance: true, clearAfter: true }));
+  $('#brushHudSaveSeq').addEventListener('click', () => saveBrushAsFrameSeqFrame({ advance: false, clearAfter: true }));
+  $('#brushLoadSeqBtn').addEventListener('click', loadFrameSeqIntoBrush);
   updateBrushButtons();
 
   $('#newBtn').addEventListener('click', () => {
@@ -4418,8 +4976,19 @@ button { cursor: pointer; }
     mediaTargetLayerId = null;
     $('#imageInput').click();
   });
+  $('#importFrameSeqToolbarBtn')?.addEventListener('click', () => {
+    const selected = selectedLayer();
+    frameSeqTargetLayerId = (selected && selected.type === 'image') ? selected.id : null;
+    frameSeqStartFrame = state.currentFrame;
+    $('#frameSeqInput').click();
+  });
   $('#imageInput').addEventListener('change', (e) => {
     importMediaFiles(e.target.files);
+    e.target.value = '';
+  });
+  $('#frameSeqInput').addEventListener('change', async (e) => {
+    const files = e.target.files;
+    if (files && files.length) await importFrameSequenceFiles(files);
     e.target.value = '';
   });
 
@@ -4471,6 +5040,10 @@ button { cursor: pointer; }
     state.layers.forEach((layer) => {
       layer.keyframes.forEach((kf) => { kf.frame = clamp(kf.frame, 0, state.duration - 1); });
       sortKfs(layer);
+      if (Array.isArray(layer.frameSeq)) {
+        layer.frameSeq.forEach((fs) => { fs.frame = clamp(Math.round(num(fs.frame, 0)), 0, Math.max(0, state.duration - 1)); });
+        normalizeFrameSeq(layer);
+      }
     });
     e.target.value = state.duration;
     pushHistory(before);
@@ -4495,6 +5068,16 @@ button { cursor: pointer; }
     state.zoom = num(e.target.value, 1);
     renderTimeline();
   });
+
+  $('#stageZoomIn')?.addEventListener('click', () => zoomStageBy(1.2));
+  $('#stageZoomOut')?.addEventListener('click', () => zoomStageBy(1 / 1.2));
+  $('#stageZoomLabel')?.addEventListener('click', () => setStageZoom(1, { resetView: true }));
+  $('#stageZoomAll')?.addEventListener('click', () => setStageZoom(0.5, { resetView: true }));
+  stageShell.addEventListener('wheel', (e) => {
+    if (!(e.ctrlKey || e.metaKey)) return;
+    e.preventDefault();
+    zoomStageBy(e.deltaY < 0 ? 1.12 : 1 / 1.12);
+  }, { passive: false });
 
   $('#addKeyBtn').addEventListener('click', () => {
     const layer = selectedLayer();
@@ -4536,6 +5119,12 @@ button { cursor: pointer; }
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') {
       e.preventDefault();
       redo();
+      return;
+    }
+    if ((e.ctrlKey || e.metaKey) && (e.key === '=' || e.key === '+' || e.key === '-' || e.key === '_' || e.key === '0')) {
+      e.preventDefault();
+      if (e.key === '0') setStageZoom(1, { resetView: true });
+      else zoomStageBy(e.key === '-' || e.key === '_' ? 1 / 1.2 : 1.2);
       return;
     }
     if (typing) return;
